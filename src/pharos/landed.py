@@ -109,6 +109,46 @@ FTC_HMID_COMPETITORS = Dataset(
 )
 
 
+# Measles (2026-11-18). CDC rows are keyed by the row's update date, Johns
+# Hopkins rows by the date of the commit that last changed the file, so a
+# re-pull of something unchanged adds nothing.
+_COMMIT = ("vintage IS NULL OR commit_sha IS NULL", "rows with no commit id or commit date")
+
+NNDSS_MEASLES = Dataset(
+    source="cdc", raw="nndss_measles", sql="cdc_nndss_measles", table="nndss_measles",
+    key=("reporting_area", "year", "week", "label", "vintage"),
+    asserts=(("reporting_area IS NULL OR year IS NULL OR week IS NULL OR vintage IS NULL OR row_id IS NULL",
+              "CDC rows with no area, year, week, row id or update time"),
+             ("week NOT BETWEEN 1 AND 53", "CDC rows whose week is not 1 to 53"),
+             ("label IS NULL OR label NOT IN ('Measles, Imported', 'Measles, Indigenous')",
+              "CDC rows that are neither imported nor indigenous measles"),
+             ("least(current_week, previous_52_weeks_max, cum_ytd, cum_ytd_previous_year) < 0",
+              "CDC rows with a negative count")),
+)
+
+MEASLES_COUNTY = Dataset(
+    source="jhu", raw="measles_county", sql="jhu_measles_county", table="measles_county",
+    key=("location_name", "report_date", "outcome_type", "vintage"),
+    asserts=(_COMMIT,
+             ("location_name IS NULL OR report_date IS NULL OR outcome_type IS NULL OR value IS NULL",
+              "county rows with no place, report date, kind of count or value")),
+)
+
+MEASLES_ONSET_WEEKLY = Dataset(
+    source="jhu", raw="measles_onset_weekly", sql="jhu_measles_onset_weekly", table="measles_onset_weekly",
+    key=("week_start", "vintage"),
+    asserts=(_COMMIT,
+             ("week_start IS NULL OR week_end IS DISTINCT FROM week_start + 6",
+              "onset weeks that do not run seven days from their start")),
+)
+
+MEASLES_SOURCES = Dataset(
+    source="jhu", raw="measles_sources", sql="jhu_measles_sources", table="measles_sources",
+    key=("state", "source_link", "vintage"),
+    asserts=(_COMMIT, ("state IS NULL OR source_link IS NULL", "source rows with no state or no link")),
+)
+
+
 @dataclass(frozen=True)
 class Landed:
     name: str                       # the group, and the command: `pharos <name>`
@@ -143,4 +183,8 @@ LANDED: tuple[Landed, ...] = (
            help="land the FTC and DOJ merger-enforcement files placed in <data root>/manual/antitrust/ "
                 "and publish them; downloads nothing (D175)",
            datasets=(HSR_FISCAL_YEAR, FTC_MERGER_ACTIONS, DOJ_MERGER_OUTCOMES, FTC_HMID_HHI, FTC_HMID_COMPETITORS)),
+    Landed(name="measles", title="Measles cases (CDC and Johns Hopkins)", loader="measles:load",
+           help="land CDC's weekly measles tables (2020 on) and the Johns Hopkins county, onset-week and "
+                "source files, and publish them; about 6 MB",
+           datasets=(NNDSS_MEASLES, MEASLES_COUNTY, MEASLES_ONSET_WEEKLY, MEASLES_SOURCES)),
 )
