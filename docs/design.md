@@ -20,7 +20,7 @@ Sources (yfinance, FRED/ALFRED, Tiingo as reference; SEC from M2; BEA later)
    |  Python loaders: download, parse, schema-validate
    v
 raw/       Parquet, one write-once file per source per run: everything downloaded, untouched
-   |  per source group (src/pharos/groups.py): prices_macro; sec; imf, un, fsds (D174); antitrust (D175)
+   |  per source group (src/pharos/groups.py): prices_macro; sec; one per landed source (src/pharos/landed.py, D176)
    |  DuckDB SQL: standardize, derive, as-of joins
    v
 staging/   candidate tables per group for this run
