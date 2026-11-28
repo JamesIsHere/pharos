@@ -3,15 +3,17 @@
 Quick lane, nothing stored. Reads the New York Fed's Household Debt and Credit workbook (HHD_C_Report_<YYYYQn>.xlsx,
 from the NY Fed Consumer Credit Panel / Equifax, quarterly). On each build it looks for a release newer than the newest
 file in <data root>/tmp/scaffold/hhdc/ and downloads it there; with no network it uses the newest file already there.
-Every figure is computed here from that one workbook. Writes hhdc.html.  Run: uv run python scaffold/hhdc.py"""
+Every figure is computed here from that one workbook. Writes hhdc.html, and hhdc-phone.html: the same page for a phone
+and either theme, written so it can be published as a claude.ai artifact unchanged.  Run: uv run python scaffold/hhdc.py"""
 import json
+import re
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 import openpyxl
-from common import esc, now_et, page
+from common import esc, keep_dates, now_et, page
 
 from pharos.paths import data_root
 
@@ -291,9 +293,23 @@ for name, rows in S.items():
 inventory = "<table><tr><th>Sheet</th><th>Title</th><th>Quarters</th><th></th></tr>" + "".join(inv) + "</table>"
 
 # ---------- page ----------
+OPEN_QUESTIONS = [
+    "<b>Definitions.</b> Do the labels match what you would defend? Especially \"Newly 30+/90+ late\" (the sheet says Percent of "
+    "balance; four-quarter sum is an inference) and the reference quarters in the glance table.",
+    "<b>The 2026Q1 score break.</b> VantageScore 4.0 replaces Equifax Riskscore 3.0. Charts mark it; nothing adjusts for it. "
+    "Accept as a marked break, or drop score charts after 2025Q4?",
+    "<b>The 2026Q2 mortgage dip</b> (13.191 to 13.117 trillion). Cause not found. Chase it before trusting balances, or note and move on?",
+    "<b>Forbearance years.</b> 2020-2021 delinquency is understated by law; the page marks the CARES Act date only. Enough?",
+    "<b>What is missing for the four questions.</b> Volume and delinquency are here. Rates and collateral values are not in this source.",
+    "<b>Scope.</b> All products, then mortgages in depth; or mortgages only until reviewed?",
+]
 body = f"""<div class=head><div><h1>Household debt and credit: mortgages first</h1>
 <p class=sub>New York Fed Household Debt and Credit Report, {esc(release)} release, data through {qlab(LAST)}. Quick lane: read at build from
 <span class=mono>{esc(path.name)}</span>, nothing stored. Retrieved {esc(retrieved)}. Built {now_et()}.</p></div></div>
+
+<section class=review><h2>Open questions</h2>
+<p class=sub>Decisions for James before more data is added. Delete an item here once it is settled.</p>
+<ol>{"".join(f"<li>{q}</li>" for q in OPEN_QUESTIONS)}</ol></section>
 
 <h2>What this source is</h2>
 <table class=facts>
@@ -362,3 +378,68 @@ out.write_text(page("Household debt and credit", "Appendix", body, crumb="Househ
                     head=f'<script src="{PLOTLY}"></script>')
                .replace("</main></body>", f"</main><script>{script}</script></body>"), encoding="utf-8")
 print(f"wrote {out} (data through {qlab(LAST)}, {len(charts)} charts)")
+
+
+# ---------- phone page ----------
+# Same body and charts in a shell that reads at phone width and follows the viewer's light or dark theme. Written as a
+# page fragment (no html/head/body tags) so it can be published as a claude.ai artifact as it is; republish it to the
+# same link after each build to keep that copy current. Plotly is loaded from jsDelivr, the host that artifact pages allow.
+PHONE_CSS = """
+/* layout: one reading column; charts full width; every table scrolls inside its own box */
+:root { --bg:#fbfbf9; --fg:#1d1d1b; --muted:#5f5e58; --line:#e3e1da; --box:#f1f0ea; --accent:#257de0;
+  --font: Inter, system-ui, "Segoe UI", sans-serif; --head: "Space Grotesk", Inter, system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#17181a; --fg:#ecebe6; --muted:#a3a29b; --line:#33342f; --box:#212220; --accent:#4d9bf0; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg:#17181a; --fg:#ecebe6; --muted:#a3a29b; --line:#33342f; --box:#212220; --accent:#4d9bf0; color-scheme: dark; }
+body { background:var(--bg); color:var(--fg); font:15px/1.5 var(--font); margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:8px 48px; }
+main { max-width:1100px; margin:0 auto; }
+h1 { font:600 1.45rem/1.2 var(--head); margin:12px 0 6px; text-wrap:balance; }
+h2 { font:600 1.15rem/1.3 var(--head); margin:32px 0 6px; padding-bottom:4px; border-bottom:2px solid var(--fg); text-wrap:balance; }
+h3 { font:600 1rem/1.3 var(--head); margin:22px 0 2px; }
+p, li { max-width:68ch; }
+a { color:var(--accent); }
+.sub, .muted { color:var(--muted); font-size:.92rem; }
+.mono { font-variant-numeric:tabular-nums; }
+.wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:4px 0; }
+table { border-collapse:collapse; font-size:.9rem; }
+th, td { border-bottom:1px solid var(--line); padding:5px 10px; text-align:left; vertical-align:top; }
+th { font-size:.78rem; color:var(--muted); font-weight:600; white-space:nowrap; }
+td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.facts td:first-child { color:var(--muted); white-space:nowrap; }
+details { margin:2px 0 8px; } summary { cursor:pointer; color:var(--muted); font-size:.88rem; padding:4px 0; }
+summary:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+ul, ol { padding-left:20px; } li { margin:4px 0; }
+.review { background:var(--box); border:1px solid var(--line); border-radius:8px; padding:4px 16px 10px; margin-top:16px; }
+.review h2 { border:0; margin-top:10px; }
+select { font:inherit; padding:4px 8px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; }
+.nw { white-space:nowrap; }
+"""
+# chart colors come from the page's theme tokens; smaller charts and tap-for-value hover on a narrow screen
+PHONE_JS = """
+const css = getComputedStyle(document.documentElement), tok = n => css.getPropertyValue(n).trim();
+const _np = Plotly.newPlot;
+Plotly.newPlot = (id, tr, lay, cfg) => {
+  lay.paper_bgcolor = 'rgba(0,0,0,0)'; lay.plot_bgcolor = 'rgba(0,0,0,0)';
+  lay.font = Object.assign({}, lay.font, {color: tok('--fg'), family: tok('--font')});
+  lay.xaxis.gridcolor = tok('--line'); lay.yaxis.gridcolor = tok('--line');
+  if (lay.yaxis.title) lay.yaxis.title.font = {size: 11, color: tok('--muted')};
+  (lay.annotations || []).forEach(a => a.font = {size: 11, color: tok('--muted')});
+  (lay.shapes || []).forEach(s => { if (s.type === 'rect') s.fillcolor = tok('--fg'); else s.line.color = tok('--muted'); });
+  tr.forEach(t => { if (t.line && t.line.color === '#1d1d1b') t.line.color = tok('--fg'); if (t.marker && t.marker.line) t.marker.line.color = tok('--bg'); });
+  const narrow = window.innerWidth < 600;
+  lay.height = narrow ? 300 : 360; lay.margin = {l: narrow ? 44 : 60, r: 8, t: 24, b: 40};
+  lay.hovermode = narrow ? 'closest' : 'x unified';
+  return _np(id, tr, lay, Object.assign({}, cfg, {displayModeBar: false}));
+};
+"""
+phone_body = keep_dates(re.sub(r"</table>(?!</div>)", "</table></div>", re.sub(r"(?<!<div class=wrap>)<table", "<div class=wrap><table", body)))
+phone = HERE / "hhdc-phone.html"
+phone.write_text(f"""<title>Household Debt and Credit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>{PHONE_CSS}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<main>{phone_body}</main>
+<script src="{PLOTLY}"></script>
+<script>{PHONE_JS}{script}</script>
+""", encoding="utf-8")
+print(f"wrote {phone}")
