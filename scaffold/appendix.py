@@ -22,6 +22,9 @@ COUNTRIES = ROOT / "archive" / "countries-2026-11-12"
 SECTIONS = (
     # Exploration pages built in scaffold/ itself (quick lane, nothing stored, not in rebuild.py). Each reads its
     # downloads under data/tmp/scaffold/ and is rebuilt only by running its own script.
+    ("Consumer credit", HERE, (
+        ("Household debt and credit: mortgages first", "hhdc.html", "New York Fed Household Debt and Credit workbook, quarterly from 2003: balances, originations by credit score, delinquency stock and flows, transitions, foreclosures, by age and state"),
+    )),
     ("Public health", HERE, (
         ("Measles cases: state reports and CDC", "measles.html", "CDC's weekly tables (state by week, 2020 on) and the Johns Hopkins compilation of state and county releases (2025 on): sources, fields, 19 charts"),
     )),
