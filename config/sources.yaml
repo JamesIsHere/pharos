@@ -208,6 +208,10 @@ un:
   # 2024); change this line when the next one is out. Check C46 warns when this
   # one is three calendar years old.
   wpp_revision: WPP2024
+  # World Urbanization Prospects (D179): the revision whose cities file `pharos wup`
+  # lands. Revisions have come 4 to 7 years apart (2014, 2018, 2025) under a new
+  # file name; change this line when the next one is out. Check C50 warns at 8 years.
+  wup_revision: WUP2025
 
 antitrust:
   # Merger-enforcement statistics (D175): five files placed by hand in

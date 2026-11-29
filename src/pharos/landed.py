@@ -47,6 +47,17 @@ WPP_POPULATION = Dataset(
               "population rows with no location, variant, year or file date")),
 )
 
+WUP_CITIES = Dataset(
+    source="un", raw="wup_cities", sql="un_wup_cities", table="wup_cities",
+    key=("city_code", "year", "vintage"),
+    asserts=(("time_mid IS DISTINCT FROM year + 0.5", "city rows not dated mid-year (July 1)"),
+             ("city_code IS NULL OR year IS NULL OR vintage IS NULL OR loc_id IS NULL",
+              "city rows with no city, year, country or file date"),
+             ("pop IS NULL OR pop <= 0", "city rows with no population or a population of zero or less"),
+             ("pop_plausibility IS NULL OR pop_plausibility NOT IN ('High', 'Moderate', 'Low')",
+              "city rows whose UN grade is not High, Moderate or Low")),
+)
+
 FSDS_PRE = Dataset(
     source="sec", raw="fsds_pre", sql="sec_fsds_pre", table="fsds_pre",
     key=("adsh", "report", "line"),
@@ -173,6 +184,10 @@ LANDED: tuple[Landed, ...] = (
     Landed(name="un", title="UN World Population Prospects", loader="un:load_population",
            help="land the UN World Population Prospects population file if it changed and publish it (D174)",
            datasets=(WPP_POPULATION,)),
+    Landed(name="wup", title="UN World Urbanization Prospects (cities)", loader="wup:load",
+           help="land the UN World Urbanization Prospects cities file (every city, 1975 to 2050) if it changed "
+                "and publish it; 59 MB (D179)",
+           datasets=(WUP_CITIES,)),
     Landed(name="fsds", title="SEC Financial Statement Data Sets", loader="sec_fsds:load_pre",
            help="land SEC Financial Statement Data Sets pre.txt for every complete quarter not yet landed "
                 "and publish it (D174)",
