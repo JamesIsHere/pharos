@@ -22,6 +22,12 @@ COUNTRIES = ROOT / "archive" / "countries-2026-11-12"
 SECTIONS = (
     # Exploration pages built in scaffold/ itself (quick lane, nothing stored, not in rebuild.py). Each reads its
     # downloads under data/tmp/scaffold/ and is rebuilt only by running its own script.
+    ("World cities", HERE, (
+        ("The world's largest cities, 1975 to 2050", "cities-top.html", "Served wup_cities (UN World Urbanization Prospects 2025): top 10 ranks, biggest gainers, fastest growers, shrinking cities, countries in the top 30"),
+        ("The UN model against official counts", "cities_spike.html", "12 cities: the UN's figures against the official city figures in UNdata table 240"),
+        ("The UN release", "wup_profile.html", "What the World Urbanization Prospects 2025 release holds"),
+        ("UN release explorer (temporary)", "tmp-wup-explorer.html", "Every table of the release, keys and links tested, column types, the 47 Excel files, a city explorer; reads the downloads"),
+    )),
     ("Public health", HERE, (
         ("Measles cases: state reports and CDC", "measles.html", "CDC's weekly tables (state by week, 2020 on) and the Johns Hopkins compilation of state and county releases (2025 on): sources, fields, 19 charts"),
     )),
